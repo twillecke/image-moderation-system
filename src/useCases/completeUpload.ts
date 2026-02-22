@@ -33,7 +33,11 @@ export class CompleteUploadUseCase {
     const image = await this.imageRepo.findById(imageId)
     if (!image) throw new NotFoundError(`Image ${imageId} not found`)
 
-    assertTransition(image.status, 'PENDING')
+    try {
+      assertTransition(image.status, 'PENDING')
+    } catch (e) {
+      throw new ConflictError((e as Error).message)
+    }
 
     const meta = await this.storage.headObject(image.object_key)
     if (!meta.exists) {

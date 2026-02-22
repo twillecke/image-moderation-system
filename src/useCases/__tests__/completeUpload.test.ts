@@ -112,7 +112,7 @@ describe('CompleteUploadUseCase', () => {
     await expect(useCase.execute('img-uuid')).rejects.toThrow(ConflictError)
   })
 
-  it('throws on invalid state transition (image not in UPLOADING status)', async () => {
+  it('throws ConflictError on invalid state transition (image not in UPLOADING status)', async () => {
     const row = makeImageRow({ status: 'PENDING' })
     const useCase = new CompleteUploadUseCase(
       sqlMock as never,
@@ -121,8 +121,8 @@ describe('CompleteUploadUseCase', () => {
       makeStoragePort(true),
     )
 
-    // PENDING → PENDING is an invalid transition; assertTransition will throw
-    await expect(useCase.execute('img-uuid')).rejects.toThrow()
+    // PENDING → PENDING is an invalid transition; wrapped as ConflictError
+    await expect(useCase.execute('img-uuid')).rejects.toThrow(ConflictError)
   })
 
   it('calls updateStatusTx and insertTx within the same transaction', async () => {
