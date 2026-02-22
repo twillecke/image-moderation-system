@@ -1,10 +1,7 @@
-import { sql } from '../infra/db/client.js'
-import { ImageRepository } from '../infra/db/imageRepository.js'
-import { GcsStorageAdapter } from '../infra/gcs/gcsStorageAdapter.js'
+import { buildContainer } from '../container.js'
 import { startCleanupWorker } from './cleanupWorker.js'
 
-const imageRepo = new ImageRepository(sql)
-const storage   = new GcsStorageAdapter()
+const { sql, imageRepo, storage } = buildContainer()
 
 const interval = startCleanupWorker(imageRepo, storage)
 
