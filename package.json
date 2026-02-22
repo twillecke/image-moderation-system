@@ -5,7 +5,11 @@
   "type": "module",
   "scripts": {
     "test": "npx vitest",
-    "dev": "npx tsx watch ./src/main.ts"
+    "dev": "npx tsx watch ./src/main.ts",
+    "worker:moderation": "npx tsx ./src/workers/moderation.ts",
+    "worker:cleanup": "npx tsx ./src/workers/cleanup.ts",
+    "worker:retry": "npx tsx ./src/workers/retry.ts",
+    "worker:reconcile": "npx tsx ./src/workers/reconcile.ts"
   },
   "keywords": [],
   "author": "",
