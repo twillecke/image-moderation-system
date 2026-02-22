@@ -17,6 +17,10 @@ export async function runReconcileTick(
 ): Promise<void> {
   const stuckRows = await imageRepo.findStaleProcessing(staleMinutes)
 
+  if (stuckRows.length === 0) return
+
+  console.log(`[ReconcileWorker] Found ${stuckRows.length} stuck PROCESSING image(s) older than ${staleMinutes}min`)
+
   for (const row of stuckRows) {
     try {
       const meta = await storage.headObject(row.object_key)
@@ -32,9 +36,11 @@ export async function runReconcileTick(
             payload: { imageId: row.id, objectKey: row.object_key },
           })
         })
+        console.log(`[ReconcileWorker] Image ${row.id} reset → PENDING (object still in quarantine)`)
       } else {
         // Object is gone — we don't know the outcome; mark as FAILED for manual review
         await imageRepo.updateStatus(row.id, 'FAILED')
+        console.log(`[ReconcileWorker] Image ${row.id} → FAILED (object not found in storage)`)
       }
     } catch (err) {
       console.error(`[ReconcileWorker] Failed to reconcile image ${row.id}:`, err)
@@ -48,6 +54,7 @@ export function startReconcileWorker(
   storage: IStoragePort,
   outboxRepo: IOutboxRepository,
 ): NodeJS.Timeout {
+  console.log(`[ReconcileWorker] Starting, poll interval ${POLL_INTERVAL_MS}ms, stale threshold ${DEFAULT_STALE_MINUTES}min`)
   const tick = () => runReconcileTick(sql, imageRepo, storage, outboxRepo).catch(console.error)
   void tick()
   return setInterval(tick, POLL_INTERVAL_MS)
