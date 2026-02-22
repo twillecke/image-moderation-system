@@ -1,0 +1,102 @@
+services:
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: image_moderation
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: secret
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d image_moderation"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  migrate:
+    image: postgres:16-alpine
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: secret
+    # Idempotent: only run migration if the images table does not yet exist
+    command: >
+      sh -c "psql -h postgres -U app -d image_moderation -c 'SELECT 1 FROM images LIMIT 1' > /dev/null 2>&1
+      || psql -h postgres -U app -d image_moderation -f /migration.sql"
+    volumes:
+      - ./src/infra/db/migrations/001_initial.sql:/migration.sql:ro
+    restart: "no"
+
+  api:
+    build: .
+    command: npx tsx watch ./src/main.ts
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: postgres://app:secret@postgres:5432/image_moderation
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./src:/app/src
+      - ./tsconfig.json:/app/tsconfig.json
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  worker-moderation:
+    build: .
+    command: npx tsx watch ./src/workers/moderation.ts
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: postgres://app:secret@postgres:5432/image_moderation
+    volumes:
+      - ./src:/app/src
+      - ./tsconfig.json:/app/tsconfig.json
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  worker-cleanup:
+    build: .
+    command: npx tsx watch ./src/workers/cleanup.ts
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: postgres://app:secret@postgres:5432/image_moderation
+    volumes:
+      - ./src:/app/src
+      - ./tsconfig.json:/app/tsconfig.json
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  worker-retry:
+    build: .
+    command: npx tsx watch ./src/workers/retry.ts
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: postgres://app:secret@postgres:5432/image_moderation
+    volumes:
+      - ./src:/app/src
+      - ./tsconfig.json:/app/tsconfig.json
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  worker-reconcile:
+    build: .
+    command: npx tsx watch ./src/workers/reconcile.ts
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: postgres://app:secret@postgres:5432/image_moderation
+    volumes:
+      - ./src:/app/src
+      - ./tsconfig.json:/app/tsconfig.json
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  postgres_data:

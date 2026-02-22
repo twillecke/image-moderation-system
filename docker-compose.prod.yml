@@ -1,0 +1,96 @@
+services:
+
+  # Run migration against the external managed database.
+  # Idempotent: skips if the images table already exists.
+  migrate:
+    image: postgres:16-alpine
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+    command: >
+      sh -c "psql '${DATABASE_URL}' -c 'SELECT 1 FROM images LIMIT 1' > /dev/null 2>&1
+      || psql '${DATABASE_URL}' -f /migration.sql"
+    volumes:
+      - ./src/infra/db/migrations/001_initial.sql:/migration.sql:ro
+    restart: "no"
+
+  api:
+    build: .
+    command: npx tsx ./src/main.ts
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: ${DATABASE_URL}
+      GCS_QUARANTINE_BUCKET: ${GCS_QUARANTINE_BUCKET}
+      GCS_PUBLIC_BUCKET: ${GCS_PUBLIC_BUCKET}
+      GOOGLE_APPLICATION_CREDENTIALS: ${GOOGLE_APPLICATION_CREDENTIALS:-}
+    ports:
+      - "${PORT:-3000}:3000"
+    volumes:
+      - ${GOOGLE_APPLICATION_CREDENTIALS:-/dev/null}:${GOOGLE_APPLICATION_CREDENTIALS:-/dev/null}:ro
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  worker-moderation:
+    build: .
+    command: npx tsx ./src/workers/moderation.ts
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: ${DATABASE_URL}
+      GCS_QUARANTINE_BUCKET: ${GCS_QUARANTINE_BUCKET}
+      GCS_PUBLIC_BUCKET: ${GCS_PUBLIC_BUCKET}
+      GOOGLE_APPLICATION_CREDENTIALS: ${GOOGLE_APPLICATION_CREDENTIALS:-}
+    volumes:
+      - ${GOOGLE_APPLICATION_CREDENTIALS:-/dev/null}:${GOOGLE_APPLICATION_CREDENTIALS:-/dev/null}:ro
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  worker-cleanup:
+    build: .
+    command: npx tsx ./src/workers/cleanup.ts
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: ${DATABASE_URL}
+      GCS_QUARANTINE_BUCKET: ${GCS_QUARANTINE_BUCKET}
+      GCS_PUBLIC_BUCKET: ${GCS_PUBLIC_BUCKET}
+      GOOGLE_APPLICATION_CREDENTIALS: ${GOOGLE_APPLICATION_CREDENTIALS:-}
+    volumes:
+      - ${GOOGLE_APPLICATION_CREDENTIALS:-/dev/null}:${GOOGLE_APPLICATION_CREDENTIALS:-/dev/null}:ro
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  worker-retry:
+    build: .
+    command: npx tsx ./src/workers/retry.ts
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: ${DATABASE_URL}
+      GCS_QUARANTINE_BUCKET: ${GCS_QUARANTINE_BUCKET}
+      GCS_PUBLIC_BUCKET: ${GCS_PUBLIC_BUCKET}
+      GOOGLE_APPLICATION_CREDENTIALS: ${GOOGLE_APPLICATION_CREDENTIALS:-}
+    volumes:
+      - ${GOOGLE_APPLICATION_CREDENTIALS:-/dev/null}:${GOOGLE_APPLICATION_CREDENTIALS:-/dev/null}:ro
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  worker-reconcile:
+    build: .
+    command: npx tsx ./src/workers/reconcile.ts
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: ${DATABASE_URL}
+      GCS_QUARANTINE_BUCKET: ${GCS_QUARANTINE_BUCKET}
+      GCS_PUBLIC_BUCKET: ${GCS_PUBLIC_BUCKET}
+      GOOGLE_APPLICATION_CREDENTIALS: ${GOOGLE_APPLICATION_CREDENTIALS:-}
+    volumes:
+      - ${GOOGLE_APPLICATION_CREDENTIALS:-/dev/null}:${GOOGLE_APPLICATION_CREDENTIALS:-/dev/null}:ro
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped

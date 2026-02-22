@@ -5,11 +5,11 @@
   "type": "module",
   "scripts": {
     "test": "npx vitest",
-    "dev": "npx tsx watch ./src/main.ts",
-    "worker:moderation": "npx tsx ./src/workers/moderation.ts",
-    "worker:cleanup": "npx tsx ./src/workers/cleanup.ts",
-    "worker:retry": "npx tsx ./src/workers/retry.ts",
-    "worker:reconcile": "npx tsx ./src/workers/reconcile.ts"
+    "dev": "node --env-file=.env --watch --import=tsx/esm ./src/main.ts",
+    "worker:moderation": "node --env-file=.env --import=tsx/esm ./src/workers/moderation.ts",
+    "worker:cleanup": "node --env-file=.env --import=tsx/esm ./src/workers/cleanup.ts",
+    "worker:retry": "node --env-file=.env --import=tsx/esm ./src/workers/retry.ts",
+    "worker:reconcile": "node --env-file=.env --import=tsx/esm ./src/workers/reconcile.ts"
   },
   "keywords": [],
   "author": "",

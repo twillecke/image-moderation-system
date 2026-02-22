@@ -3,7 +3,14 @@
     "allow": [
       "Bash(python3:*)",
       "Bash(npm install:*)",
-      "Bash(npx vitest run:*)"
+      "Bash(npx vitest run:*)",
+      "Bash(chmod:*)",
+      "Bash(curl:*)",
+      "Bash(psql:*)",
+      "Bash(sudo -u postgres psql:*)",
+      "Bash(docker compose up:*)",
+      "Bash(IMAGE_ID=\"7dcfe787-07e0-43e6-9d21-2c529ac33971\")",
+      "Bash(__NEW_LINE_97ab0734a9fb1d1e__ curl -s -X POST \"http://localhost:3000/images/$IMAGE_ID/complete\")"
     ]
   }
 }
